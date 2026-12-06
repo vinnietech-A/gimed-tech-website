@@ -934,5 +934,288 @@
             document.getElementById('inquiryForm').reset();
         }
     </script>
+    <!-- ================= KIG AI AGENT (SELF-CONTAINED) ================= -->
+<div id="kig-root"></div>
+
+<script>
+(function() {
+  // 1. Inject Styles directly so nothing can override visibility
+  const style = document.createElement('style');
+  style.textContent = `
+    #kig-wrapper {
+      position: fixed !important;
+      bottom: 24px !important;
+      right: 24px !important;
+      z-index: 2147483647 !important;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif !important;
+      display: flex !important;
+      flex-direction: column !important;
+      align-items: flex-end !important;
+      gap: 12px !important;
+    }
+    #kig-toast {
+      background: #FFFFFF !important;
+      color: #1E293B !important;
+      padding: 14px 32px 14px 16px !important;
+      border-radius: 16px 16px 4px 16px !important;
+      box-shadow: 0 12px 30px rgba(15, 23, 42, 0.22) !important;
+      border: 1px solid #CBD5E1 !important;
+      max-width: 280px !important;
+      font-size: 13.5px !important;
+      line-height: 1.45 !important;
+      position: relative !important;
+      cursor: pointer !important;
+    }
+    #kig-toast strong { color: #00A3FF !important; }
+    #kig-toast-close {
+      position: absolute !important;
+      top: 6px !important;
+      right: 10px !important;
+      background: none !important;
+      border: none !important;
+      color: #64748B !important;
+      font-size: 18px !important;
+      cursor: pointer !important;
+    }
+    #kig-window {
+      width: 360px !important;
+      max-width: calc(100vw - 32px) !important;
+      height: 500px !important;
+      max-height: calc(100vh - 110px) !important;
+      background: #FFFFFF !important;
+      border-radius: 20px !important;
+      box-shadow: 0 20px 50px rgba(15, 23, 42, 0.3) !important;
+      border: 1px solid #CBD5E1 !important;
+      display: none;
+      flex-direction: column !important;
+      overflow: hidden !important;
+    }
+    #kig-window.kig-open { display: flex !important; }
+    .kig-head {
+      background: linear-gradient(135deg, #1C2331, #0F172A) !important;
+      color: #FFFFFF !important;
+      padding: 15px 18px !important;
+      display: flex !important;
+      justify-content: space-between !important;
+      align-items: center !important;
+    }
+    .kig-head-left { display: flex !important; align-items: center !important; gap: 10px !important; }
+    .kig-badge {
+      width: 38px !important; height: 38px !important; border-radius: 10px !important;
+      background: linear-gradient(135deg, #00A3FF, #00E5FF) !important;
+      color: #1C2331 !important; font-weight: 800 !important; font-size: 13px !important;
+      display: flex !important; align-items: center !important; justify-content: center !important;
+    }
+    .kig-title { font-size: 15px !important; font-weight: 700 !important; margin: 0 !important; color: #fff !important; }
+    .kig-sub { font-size: 11.5px !important; color: #00E5FF !important; display: block !important; }
+    .kig-x {
+      background: rgba(255,255,255,0.12) !important; border: none !important; color: #fff !important;
+      width: 30px !important; height: 30px !important; border-radius: 8px !important; cursor: pointer !important; font-size: 16px !important;
+    }
+    #kig-body {
+      flex: 1 !important; padding: 16px !important; overflow-y: auto !important;
+      background: #F8FAFC !important; display: flex !important; flex-direction: column !important; gap: 10px !important;
+    }
+    .kig-bubble {
+      max-width: 85% !important; padding: 10px 14px !important; border-radius: 14px !important;
+      font-size: 13.5px !important; line-height: 1.5 !important;
+    }
+    .kig-bot {
+      background: #FFFFFF !important; color: #1E293B !important; border: 1px solid #E2E8F0 !important;
+      align-self: flex-start !important; border-bottom-left-radius: 4px !important;
+    }
+    .kig-user {
+      background: linear-gradient(135deg, #00A3FF, #0077FF) !important; color: #FFFFFF !important;
+      align-self: flex-end !important; border-bottom-right-radius: 4px !important;
+    }
+    .kig-chips {
+      padding: 8px 12px !important; display: flex !important; gap: 6px !important;
+      overflow-x: auto !important; background: #F8FAFC !important; border-top: 1px solid #E2E8F0 !important;
+    }
+    .kig-chip {
+      background: #FFFFFF !important; border: 1px solid #CBD5E1 !important; color: #1C2331 !important;
+      padding: 5px 11px !important; border-radius: 15px !important; font-size: 12px !important;
+      font-weight: 600 !important; white-space: nowrap !important; cursor: pointer !important;
+    }
+    .kig-chip:hover { border-color: #00A3FF !important; color: #00A3FF !important; }
+    .kig-form {
+      padding: 10px 12px !important; background: #FFFFFF !important; border-top: 1px solid #E2E8F0 !important;
+      display: flex !important; gap: 8px !important;
+    }
+    #kig-input {
+      flex: 1 !important; border: 1px solid #CBD5E1 !important; border-radius: 10px !important;
+      padding: 9px 12px !important; font-size: 13.5px !important; outline: none !important;
+    }
+    #kig-input:focus { border-color: #00A3FF !important; }
+    .kig-send {
+      background: linear-gradient(135deg, #00A3FF, #0077FF) !important; color: #FFFFFF !important;
+      border: none !important; padding: 0 15px !important; border-radius: 10px !important;
+      font-weight: 600 !important; cursor: pointer !important;
+    }
+    #kig-btn {
+      background: linear-gradient(135deg, #00A3FF, #0077FF) !important;
+      color: #FFFFFF !important;
+      border: none !important;
+      height: 54px !important;
+      padding: 0 22px !important;
+      border-radius: 30px !important;
+      font-weight: 700 !important;
+      font-size: 15px !important;
+      cursor: pointer !important;
+      box-shadow: 0 10px 25px rgba(0, 163, 255, 0.45) !important;
+      display: flex !important;
+      align-items: center !important;
+      gap: 8px !important;
+    }
+  `;
+  document.head.appendChild(style);
+
+  // 2. Render KIG UI
+  const root = document.getElementById('kig-root');
+  root.innerHTML = `
+    <div id="kig-wrapper">
+      <div id="kig-toast">
+        <button id="kig-toast-close" type="button">&times;</button>
+        👋 Welcome to <strong>GIMED-TECH</strong>! I'm <strong>KIG</strong>, your AI assistant. Ask me about our imaging equipment, maintenance, or PACS!
+      </div>
+
+      <div id="kig-window">
+        <div class="kig-head">
+          <div class="kig-head-left">
+            <div class="kig-badge">KIG</div>
+            <div>
+              <h4 class="kig-title">KIG • GIMED-TECH AI</h4>
+              <span class="kig-sub">● Online | Medical Tech Support</span>
+            </div>
+          </div>
+          <button class="kig-x" id="kig-close" type="button">&times;</button>
+        </div>
+
+        <div id="kig-body">
+          <div class="kig-bubble kig-bot">
+            Welcome to <strong>GIMED-TECH</strong>! 👋 I'm <strong>KIG</strong>, your virtual medical technology specialist.<br><br>
+            Ask me anything about our <strong>Medical Imaging Equipment</strong>, <strong>24/7 Maintenance & Repair</strong>, <strong>PACS/DICOM Integration</strong>, or <strong>Calibration & Radiation Safety</strong>.
+          </div>
+        </div>
+
+        <div class="kig-chips">
+          <button type="button" class="kig-chip" data-q="What services do you offer?">Our Services</button>
+          <button type="button" class="kig-chip" data-q="Tell me about PACS & DICOM">PACS & DICOM</button>
+          <button type="button" class="kig-chip" data-q="Do you offer emergency repair?">24/7 Repair</button>
+          <button type="button" class="kig-chip" data-q="How can I contact you?">Contact & Hours</button>
+        </div>
+
+        <form class="kig-form" id="kig-form">
+          <input type="text" id="kig-input" placeholder="Ask KIG a question..." autocomplete="off" required />
+          <button type="submit" class="kig-send">Send</button>
+        </form>
+      </div>
+
+      <button type="button" id="kig-btn">💬 Ask KIG AI</button>
+    </div>
+  `;
+
+  // 3. Knowledge Base
+  const KB = [
+    {
+      keys: ['hello', 'hi', 'hey', 'jambo', 'habari', 'welcome', 'morning', 'afternoon'],
+      reply: "Hello and welcome to <strong>GIMED-TECH</strong>! 👋 I'm <strong>KIG</strong>. How can I assist your hospital, clinic, or diagnostic center today?"
+    },
+    {
+      keys: ['service', 'offer', 'solutions', 'what do you do', 'about'],
+      reply: "<strong>GIMED-TECH</strong> specializes in 4 core services across Kenya:<br><br>" +
+             "1️⃣ <strong>Medical Imaging Equipment:</strong> Supply & installation of Digital Radiography (DR), Computed Radiography (CR), and 3D/4D Ultrasound systems.<br>" +
+             "2️⃣ <strong>Maintenance & Repair:</strong> Preventive maintenance contracts & 24/7 emergency repairs.<br>" +
+             "3️⃣ <strong>PACS & DICOM Integration:</strong> Local and cloud medical image archiving & networking.<br>" +
+             "4️⃣ <strong>Calibration & Radiation Safety:</strong> Precision calibration aligned with regulatory safety standards."
+    },
+    {
+      keys: ['xray', 'x-ray', 'radiography', 'dr', 'cr', 'ultrasound', 'doppler', 'equipment', 'machine', 'buy', 'sales'],
+      reply: "We supply, install, and calibrate <strong>Digital Radiography (DR)</strong>, <strong>Computed Radiography (CR)</strong>, and <strong>3D/4D Color Doppler Ultrasound</strong> systems. You can request a quote using our <a href='#contact' style='color:#00A3FF;font-weight:600;'>Contact Form</a> or call <strong>0704154353</strong>."
+    },
+    {
+      keys: ['maintenance', 'repair', 'broken', 'downtime', 'emergency', 'fix', 'support'],
+      reply: "We provide <strong>Preventative Maintenance Agreements</strong> and <strong>24/7 Emergency Maintenance Response</strong> across Kenya to keep your imaging equipment running with minimal downtime. For urgent support, call/WhatsApp <strong><a href='tel:0704154353' style='color:#00A3FF;'>0704154353</a></strong>."
+    },
+    {
+      keys: ['pacs', 'dicom', 'cloud', 'network', 'archive', 'image'],
+      reply: "Our <strong>PACS & DICOM Integration</strong> sets up secure cloud and local systems for archiving, viewing, and seamlessly sharing diagnostic images across departments."
+    },
+    {
+      keys: ['calibration', 'radiation', 'safety', 'standard', 'compliance'],
+      reply: "We perform precision <strong>Equipment Calibration & Radiation Safety</strong> services to keep your imaging machines aligned with clinical and regulatory safety standards."
+    },
+    {
+      keys: ['contact', 'phone', 'call', 'whatsapp', 'email', 'location', 'nairobi', 'kenya', 'hours', 'time'],
+      reply: "Reach <strong>GIMED-TECH</strong> directly:<br><br>" +
+             "📞 <strong>Phone/WhatsApp:</strong> <a href='tel:0704154353' style='color:#00A3FF;'>0704154353</a><br>" +
+             "✉️ <strong>Email:</strong> <a href='mailto:gimedsupport@gmail.com' style='color:#00A3FF;'>gimedsupport@gmail.com</a><br>" +
+             "📍 <strong>Coverage:</strong> Nairobi & Countrywide in Kenya<br>" +
+             "🕒 <strong>Hours:</strong> Mon–Sat, 8:00 AM – 5:00 PM (24/7 Emergency Support)"
+    }
+  ];
+
+  const win = document.getElementById('kig-window');
+  const toast = document.getElementById('kig-toast');
+  const body = document.getElementById('kig-body');
+  const input = document.getElementById('kig-input');
+
+  function openChat() {
+    win.classList.add('kig-open');
+    if (toast) toast.style.display = 'none';
+    input.focus();
+  }
+
+  document.getElementById('kig-btn').onclick = () => {
+    win.classList.contains('kig-open') ? win.classList.remove('kig-open') : openChat();
+  };
+  document.getElementById('kig-close').onclick = () => win.classList.remove('kig-open');
+  toast.onclick = openChat;
+  document.getElementById('kig-toast-close').onclick = (e) => {
+    e.stopPropagation();
+    toast.style.display = 'none';
+  };
+
+  function addBubble(html, type) {
+    const div = document.createElement('div');
+    div.className = 'kig-bubble ' + (type === 'user' ? 'kig-user' : 'kig-bot');
+    div.innerHTML = html;
+    body.appendChild(div);
+    body.scrollTop = body.scrollHeight;
+  }
+
+  function askKig(text) {
+    if (!text.trim()) return;
+    addBubble(text, 'user');
+    const q = text.toLowerCase();
+    let bestReply = null;
+    let bestScore = 0;
+
+    KB.forEach(item => {
+      let score = 0;
+      item.keys.forEach(k => { if (q.includes(k)) score += k.length; });
+      if (score > bestScore) { bestScore = score; bestReply = item.reply; }
+    });
+
+    setTimeout(() => {
+      addBubble(
+        bestReply || "Thanks for asking! For specific technical inquiries or equipment quotes, please reach our biomedical engineers at <strong><a href='tel:0704154353' style='color:#00A3FF;'>0704154353</a></strong> or <strong>gimedsupport@gmail.com</strong>.",
+        'bot'
+      );
+    }, 350);
+  }
+
+  document.getElementById('kig-form').onsubmit = (e) => {
+    e.preventDefault();
+    const val = input.value;
+    input.value = '';
+    askKig(val);
+  };
+
+  document.querySelectorAll('.kig-chip').forEach(btn => {
+    btn.onclick = () => { openChat(); askKig(btn.getAttribute('data-q')); };
+  });
+})();
+</script>
 </body>
 </html>
